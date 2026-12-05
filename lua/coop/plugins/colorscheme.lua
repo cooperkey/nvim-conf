@@ -5,7 +5,7 @@ return {
     priority = 1000,
     config = function()
       vim.opt.background = "dark"
-      pcall(vim.cmd.colorscheme, "gruvbox")
+      pcall(vim.cmd.colorscheme, "e-ink")
       vim.api.nvim_create_autocmd("ColorScheme", {
         pattern = "*",
         callback = function()

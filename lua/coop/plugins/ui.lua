@@ -42,6 +42,7 @@ end
 
 if vim.env.TMUX then
   vim.api.nvim_create_autocmd({ "VimEnter", "FocusGained", "VimResume", "TermClose" }, {
+    group = vim.api.nvim_create_augroup("coop_tmux_windows", { clear = true }),
     callback = update_tmux_windows,
   })
 end
@@ -89,12 +90,30 @@ local function remove_slot(slot)
   vim.schedule(reposition_stack)
 end
 
+local function dismiss_noice_mini()
+  local ok, router = pcall(require, "noice.message.router")
+  if not ok then
+    return
+  end
+  for view in pairs(router.get_views()) do
+    if view._opts and view._opts.backend == "mini" then
+      view:dismiss()
+    end
+  end
+end
+
 local function close_all_notifications()
   for _, slot in ipairs(notif_stack) do
     close_notif_slot(slot)
   end
   notif_stack = {}
+  dismiss_noice_mini()
 end
+
+local level_hl = {
+  [vim.log.levels.ERROR] = "DiagnosticError",
+  [vim.log.levels.WARN] = "DiagnosticWarn",
+}
 
 local function show_cmdline_notification(msg, level)
   local raw = type(msg) == "string" and msg or vim.inspect(msg)
@@ -106,8 +125,9 @@ local function show_cmdline_notification(msg, level)
     width = 1
     for line in (raw .. "\n"):gmatch("([^\r\n]*)\r?\n") do
       lines[#lines + 1] = line
-      if #line > width then
-        width = #line
+      local w = vim.fn.strdisplaywidth(line)
+      if w > width then
+        width = w
       end
     end
     while #lines > 0 and lines[#lines] == "" do
@@ -119,13 +139,15 @@ local function show_cmdline_notification(msg, level)
       return
     end
     lines = { str }
-    width = #str
+    width = vim.fn.strdisplaywidth(str)
   end
 
   if #lines == 0 then
     return
   end
-  width = math.max(width, 1)
+  local max_width = math.max(vim.o.columns, 1)
+  local wrapped = width > max_width
+  width = math.min(math.max(width, 1), max_width)
 
   -- Add to notification history (accessible via <leader>n)
   table.insert(_G._notif_history, 1, {
@@ -151,7 +173,8 @@ local function show_cmdline_notification(msg, level)
   vim.bo[buf].bufhidden = "wipe"
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
 
-  local height = #lines
+  local max_height = math.max(vim.o.lines - 2, 1)
+  local height = math.min(#lines, max_height)
   local row = math.max(vim.o.lines - 1 - height, 0)
 
   local win = vim.api.nvim_open_win(buf, false, {
@@ -164,8 +187,11 @@ local function show_cmdline_notification(msg, level)
     border = "none",
     focusable = false,
     noautocmd = true,
+    zindex = 50,
   })
-  vim.wo[win].winhighlight = "Normal:Normal,NormalFloat:Normal"
+  local hl = level_hl[level] or "Normal"
+  vim.wo[win].winhighlight = "Normal:" .. hl .. ",NormalFloat:" .. hl
+  vim.wo[win].wrap = wrapped
 
   local slot = { win = win, buf = buf, height = height, timer = vim.uv.new_timer() }
   notif_stack[#notif_stack + 1] = slot
@@ -181,12 +207,16 @@ local function show_cmdline_notification(msg, level)
   )
 end
 
+local notif_group = vim.api.nvim_create_augroup("coop_cmdline_notifications", { clear = true })
+
 vim.api.nvim_create_autocmd({ "CmdlineEnter", "InsertEnter", "CmdwinEnter" }, {
-  desc = "Dismiss cmdline notification on user input or entering cmdline",
+  group = notif_group,
+  desc = "Dismiss notifications on user input or entering cmdline",
   callback = close_all_notifications,
 })
 
 vim.api.nvim_create_autocmd("VimResized", {
+  group = notif_group,
   desc = "Reposition cmdline notifications on resize",
   callback = function()
     vim.schedule(reposition_stack)
@@ -239,16 +269,29 @@ return {
           },
         },
         lualine_b = { { "filename", path = 1 } },
-        lualine_c = { "branch", "diff", "diagnostics" },
+        lualine_c = {
+          "branch",
+          {
+            "diff",
+            source = function()
+              local g = vim.b.gitsigns_status_dict
+              if g then
+                return { added = g.added, modified = g.changed, removed = g.removed }
+              end
+            end,
+          },
+          "diagnostics",
+        },
         lualine_x = {
           {
             function()
-              return vim.lsp.status()
+              return (vim.lsp.status():gsub("%%", "%%%%"))
             end,
-            "encoding",
-            "fileformat",
-            "filetype",
+            cond = function()
+              return vim.lsp.status() ~= ""
+            end,
           },
+          "filetype",
           {
             function()
               return cached_tmux_windows
@@ -304,6 +347,7 @@ return {
         cmdline = {
           backend = "popup",
           relative = "editor",
+          zindex = 200,
           position = {
             row = -1,
             col = 0,
@@ -322,6 +366,7 @@ return {
         confirm = {
           backend = "popup",
           relative = "editor",
+          zindex = 210,
           position = {
             row = -1,
             col = 0,
@@ -340,6 +385,7 @@ return {
         mini = {
           backend = "mini",
           relative = "editor",
+          zindex = 50,
           align = "message-left",
           timeout = 2500,
           position = {
@@ -350,6 +396,7 @@ return {
             style = "none",
           },
           win_options = {
+            winblend = 0,
             winhighlight = "NormalFloat:Normal",
           },
         },

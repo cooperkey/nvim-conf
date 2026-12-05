@@ -1,5 +1,13 @@
 local function ensure_ssh_agent()
-  local sock = vim.fn.expand("~/.ssh/ssh-agent.sock")
+  local sock = vim.env.SSH_AUTH_SOCK
+  if sock and sock ~= "" then
+    local existing = vim.system({ "ssh-add", "-l" }, { env = { SSH_AUTH_SOCK = sock } }):wait()
+    if existing.code ~= 2 then
+      return
+    end
+  end
+
+  sock = vim.fn.expand("~/.ssh/ssh-agent.sock")
   vim.env.SSH_AUTH_SOCK = sock
 
   local check = vim.system({ "ssh-add", "-l" }, { env = { SSH_AUTH_SOCK = sock } }):wait()
@@ -9,7 +17,14 @@ local function ensure_ssh_agent()
   end
 end
 
-ensure_ssh_agent()
+local function key_fingerprint(key_path)
+  local pub = vim.uv.fs_stat(key_path .. ".pub") and (key_path .. ".pub") or key_path
+  local res = vim.system({ "ssh-keygen", "-lf", pub }, { text = true }):wait()
+  if res.code == 0 and res.stdout then
+    return res.stdout:match("(SHA256:%S+)")
+  end
+  return nil
+end
 
 local function add_ssh_key()
   ensure_ssh_agent()
@@ -22,7 +37,8 @@ local function add_ssh_key()
   end
 
   local check = vim.system({ "ssh-add", "-l" }, { env = { SSH_AUTH_SOCK = sock }, text = true }):wait()
-  if check.code == 0 and check.stdout and check.stdout:find("id_ed25519") then
+  local fp = key_fingerprint(key_path)
+  if check.code == 0 and check.stdout and fp and check.stdout:find(fp, 1, true) then
     vim.notify("SSH key is already loaded in agent")
     return
   end
@@ -35,9 +51,13 @@ local function add_ssh_key()
 
   local askpass = vim.fn.stdpath("data") .. "/ssh_askpass.sh"
   if not vim.uv.fs_stat(askpass) then
+    local sh = vim.fn.exepath("sh")
+    if sh == "" then
+      sh = "/bin/sh"
+    end
     local f = io.open(askpass, "w")
     if f then
-      f:write("#!/bin/sh\nif [ -f \"$SSH_PASS_FILE\" ]; then\n  cat \"$SSH_PASS_FILE\"\n  rm -f \"$SSH_PASS_FILE\"\nelse\n  exit 1\nfi\n")
+      f:write("#!" .. sh .. "\nif [ -f \"$SSH_PASS_FILE\" ]; then\n  cat \"$SSH_PASS_FILE\"\n  rm -f \"$SSH_PASS_FILE\"\nelse\n  exit 1\nfi\n")
       f:close()
       vim.uv.fs_chmod(askpass, 448)
     end
@@ -60,6 +80,7 @@ local function add_ssh_key()
       SSH_PASS_FILE = pass_file,
     },
     stdin = false,
+    text = true,
   }):wait()
 
   pcall(os.remove, pass_file)
@@ -67,11 +88,31 @@ local function add_ssh_key()
   if res.code == 0 then
     vim.notify("Identity added: " .. key_path)
   else
-    vim.notify("Failed to add SSH key: incorrect passphrase", vim.log.levels.ERROR)
+    local err = vim.trim(res.stderr or "")
+    vim.notify("Failed to add SSH key: " .. (err ~= "" and err or "incorrect passphrase"), vim.log.levels.ERROR)
   end
 end
 
 vim.api.nvim_create_user_command("SSHAdd", add_ssh_key, { desc = "Add SSH key to agent using cmdline input" })
+
+local function open_fugitive()
+  ensure_ssh_agent()
+  local dir = require("coop.util").get_context_dir()
+  local root = vim.fs.root(dir, ".git")
+  if not root then
+    vim.notify("Not inside a git repository", vim.log.levels.WARN)
+    return
+  end
+  if vim.fn.exists("*FugitiveExtractGitDir") == 1 and vim.fn.exists("*FugitiveDetect") == 1 then
+    local target_git = vim.fn["FugitiveExtractGitDir"](root)
+    -- FugitiveDetect is a no-op if b:git_dir is already set (e.g. reused oil buffer)
+    if target_git ~= "" and vim.b.git_dir ~= target_git then
+      vim.b.git_dir = nil
+    end
+    vim.fn["FugitiveDetect"](root)
+  end
+  vim.cmd.Git()
+end
 
 return {
   {
@@ -89,64 +130,37 @@ return {
       "Ggrep",
       "Glgrep",
       "Gclog",
+      "Gllog",
       "GlLog",
       "GMove",
       "GDelete",
       "GBrowse",
     },
     keys = {
-      {
-        "<leader>gg",
-        function()
-          ensure_ssh_agent()
-          local dir = require("coop.util").get_context_dir()
-          local root = vim.fs.root(dir, ".git")
-          if root and vim.fn.exists("*FugitiveDetect") == 1 then
-            vim.fn["FugitiveDetect"](root)
-          end
-          vim.cmd.Git()
-        end,
-        desc = "Open fugitive git panel",
-      },
-      {
-        "<leader>gs",
-        function()
-          ensure_ssh_agent()
-          local dir = require("coop.util").get_context_dir()
-          local root = vim.fs.root(dir, ".git")
-          if root and vim.fn.exists("*FugitiveDetect") == 1 then
-            vim.fn["FugitiveDetect"](root)
-          end
-          vim.cmd.Git()
-        end,
-        desc = "Open fugitive git panel",
-      },
+      { "<leader>gg", open_fugitive, desc = "Open fugitive git panel" },
+      { "<leader>gs", open_fugitive, desc = "Open fugitive git panel" },
     },
+    config = function()
+      ensure_ssh_agent()
+    end,
     init = function()
       local fugitive_group = vim.api.nvim_create_augroup("coop_fugitive_buffer_maps", { clear = true })
-      vim.api.nvim_create_autocmd("BufWinEnter", {
+      vim.api.nvim_create_autocmd("FileType", {
         group = fugitive_group,
-        pattern = "*",
+        pattern = "fugitive",
         callback = function(ev)
-          if vim.bo[ev.buf].filetype ~= "fugitive" then
-            return
-          end
-
           local opts = { buffer = ev.buf, remap = false, silent = true }
 
-          -- Push upstream
           vim.keymap.set("n", "<leader>p", function()
             ensure_ssh_agent()
             vim.cmd.Git("push")
           end, vim.tbl_extend("force", opts, { desc = "Git push" }))
 
-          -- Pull with mandatory rebase
           vim.keymap.set("n", "<leader>P", function()
             ensure_ssh_agent()
-            vim.cmd.Git({ "pull", "--rebase" })
+            vim.cmd.Git("pull --rebase")
           end, vim.tbl_extend("force", opts, { desc = "Git pull --rebase" }))
 
-          -- Push and set upstream tracking branch interactively
           vim.keymap.set(
             "n",
             "<leader>t",

@@ -8,7 +8,6 @@ local mason_bin = vim.fn.stdpath("data") .. "/mason/bin"
 if vim.fn.isdirectory(mason_bin) == 1 and not vim.env.PATH:find(mason_bin, 1, true) then
   vim.env.PATH = vim.env.PATH .. ":" .. mason_bin
 end
-vim.opt.statusline = "%f %m %= %{%v:lua.vim.lsp.status()%} %l:%c"
 
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
