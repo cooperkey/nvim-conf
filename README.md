@@ -25,6 +25,7 @@
 | [nvim-treesitter-textobjects](https://github.com/nvim-treesitter/nvim-treesitter-textobjects) | Treesitter syntax-aware text objects |
 | [nvim-treesitter-context](https://github.com/nvim-treesitter/nvim-treesitter-context) | Sticky code context at top of window |
 | [codecompanion.nvim](https://github.com/olimorris/codecompanion.nvim) | LLM chat, inline generation & actions |
+| [copilot.vim](https://github.com/github/copilot.vim) | GitHub Copilot inline completions |
 
 ### Navigation
 
@@ -43,7 +44,6 @@
 | [nvim-lint](https://github.com/mfussenegger/nvim-lint) | Asynchronous linter integration |
 | [nvim-surround](https://github.com/kylechui/nvim-surround) | Surround text objects |
 | [mini.pairs](https://github.com/echasnovski/mini.pairs) | Auto-close brackets & quotes |
-| [mini.indentscope](https://github.com/echasnovski/mini.indentscope) | Indent scope guide line |
 | [nvim-ts-autotag](https://github.com/windwp/nvim-ts-autotag) | Auto-close HTML/JSX tags |
 | [undotree](https://github.com/mbbill/undotree) | Visual undo history visualizer |
 
@@ -51,9 +51,9 @@
 
 | Plugin | Purpose |
 | :--- | :--- |
-| [lualine.nvim](https://github.com/nvim-lualine/lualine.nvim) | Statusline with tmux window integration |
-| [noice.nvim](https://github.com/folke/noice.nvim) | Minimal popup cmdline & message routing |
-| Custom `vim.notify` | Stacking notifications one line above lualine (up to 3 concurrent, full height for multiline) |
+| [lualine.nvim](https://github.com/nvim-lualine/lualine.nvim) | Global statusline (gitsigns diff, LSP status, tmux windows) |
+| [noice.nvim](https://github.com/folke/noice.nvim) | Minimal popup cmdline (layered above notifications) & `mini` message routing |
+| Custom `vim.notify` | Stacking bottom notifications (up to 3 concurrent, severity-highlighted, cleared on cmdline/insert) |
 | Custom Dashboard | Fast, zero-dependency startup dashboard |
 | [nvim-highlight-colors](https://github.com/brenoprata10/nvim-highlight-colors) | Color preview highlighter |
 | [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons) | File icons |
@@ -74,18 +74,21 @@
 | `markdownlint-cli2` | Static analysis and style linting (via `nvim-lint`) |
 | `markdown-toc` | Table of contents generator (via `conform.nvim` / `:MarkdownToc`) |
 
-### Colorschemes (lazy-loaded)
+### Colorschemes
 
-`acme` · `afterglow` · `apprentice` · `b2t` · `bamboo` · `base16` · `black-metal` (with `darkthrone`) · `catppuccin` · `dracula` · `everforest` · `flexoki` · `gruvbox` · `gruvbox-material` · `kanagawa` · `mars` · `matteblack` · `miasma` · `monokai-pro` · `nes` · `nightfox` · `osaka-jade` · `papercolor` · `rose-pine` · `snow` · `solarize` (`solarized-osaka`) · `tokyonight` · `zenburn`
+`acme` · `afterglow` · `apprentice` · `b2t` · `bamboo` · `base16` · `black-metal` (with `darkthrone`) · `catppuccin` · `dracula` · `e-ink` · `everforest` · `flexoki` · `gruvbox` · `gruvbox-material` · `kanagawa` · `mars` · `matteblack` · `miasma` · `monokai-pro` · `nes` · `nightfox` · `osaka-jade` · `papercolor` · `rose-pine` · `snow` · `solarize` (`solarized-osaka`) · `tokyonight` · `zenburn`
+
+Active theme is read per-device from `~/.cache/nvim-live-theme` (fallback `gruvbox` / `dark`) or `~/.config/custom/current/` so switching themes never dirties git.
 
 ## Language Servers
 
-Configured via native `vim.lsp.config` (Neovim 0.10+ API):
+Configured via native `vim.lsp.config` (Neovim 0.11+ API):
 
 | Server | Language |
 | :--- | :--- |
 | `lua_ls` | Lua |
 | `rust_analyzer` | Rust |
+| `harper_ls` (`harper-ls`) | Grammar & spell checking (Markdown, text, code comments, gitcommit) |
 | `clangd` | C / C++ |
 | `pyright` | Python |
 | `html` (`vscode-html-language-server`) | HTML |
@@ -127,14 +130,19 @@ Default formatters enforce **2-space indentation** (Python enforces PEP 8 **4-sp
 | `<leader>E` | n | File explorer in floating window (oil.nvim) |
 | `-` | n | Open parent directory (oil.nvim) |
 | `<leader>l` | n | Open lazy.nvim panel |
+| `<leader>db` | n | Open startup dashboard (`:Dashboard`) |
 | `<leader>z` | n | Colorscheme picker (Telescope) |
-| `<leader>n` | n | Notification history (Telescope) |
-| `<leader>so` | n | Restart Neovim (`:restart!`) |
+| `<leader>n` | n | Unified notification & message history (Telescope: `vim.notify` + Noice/git/errors) |
+| `<leader>so` | n | Restart Neovim (`:restart`) |
 | `<leader>rs` | n/v | Global find-and-replace word / visual selection |
+| `<leader>rc` | n | Remove word under cursor globally |
+| `<leader>rv` | x | Substitute within visual selection |
+| `<leader>r=` | x | Align `=` signs in visual selection |
 | `<leader>;` | n | Append semicolon at end of line |
 | `<A-;>` | i | Append semicolon at end of line |
+| `i` / `a` | n | Smart insert / append with auto-indent on blank lines |
 | `<Esc>` | n/i/s | Clear search highlight (`noh`) |
-| `<leader>up` | n | Toggle auto-pairs (`mini.pairs`) |
+| `<leader>mu` | n | Toggle auto-pairs (`mini.pairs`) |
 | `<leader>u` | n | Toggle undo history tree (`undotree`) |
 
 ### Windows, Splits & Buffers
@@ -199,6 +207,9 @@ Default formatters enforce **2-space indentation** (Python enforces PEP 8 **4-sp
 | `af` / `if` | x/o | Around / inside function |
 | `ai` / `ii` | x/o | Around / inside conditional (`if` / `else`) |
 | `ac` / `ic` | x/o | Around / inside comment |
+| `al` / `il` | x/o | Around / inside loop |
+| `aa` / `ia` | x/o | Around / inside argument / parameter |
+| `aC` / `iC` | x/o | Around / inside call |
 | `[c` | n | Jump up to context header |
 | `<leader>tc` | n | Toggle Treesitter context |
 
@@ -221,7 +232,8 @@ Default formatters enforce **2-space indentation** (Python enforces PEP 8 **4-sp
 | `<leader>p` | n | Git push (inside Fugitive status buffer) |
 | `<leader>P` | n | Git pull `--rebase` (inside Fugitive status buffer) |
 | `<leader>t` | n | Git push `-u origin ` with branch prompt (inside Fugitive status buffer) |
-| `:SSHAdd` | cmd | Load SSH key into agent (`ssh-add`) |
+| `gu` / `gh` | n | Accept local (`//2`) / remote (`//3`) diff during merge conflicts |
+| `:SSHAdd` | cmd | Load SSH key into agent (checks fingerprint before prompting) |
 
 ### LSP (active on LspAttach)
 
@@ -308,10 +320,12 @@ Default formatters enforce **2-space indentation** (Python enforces PEP 8 **4-sp
 - No swap or backup files
 - Treesitter-based folding with fast manual folding during insert mode
 - `wrap = true` with `linebreak`, `breakindent`, and visual-line navigation (`j/k`)
-- Automatic theme hot-reloading via `~/.cache/nvim-live-theme` and `~/.config/custom/current/`
+- `iskeyword` includes `-` (treats hyphenated identifiers like `foo-bar` as one word)
+- `cmdheight = 0` and `laststatus = 3` (global statusline)
+- Per-device theme persistence & live hot-reloading via `~/.cache/nvim-live-theme` and `~/.config/custom/current/`
 - Markdown `<mark>` tag concealment with customizable highlight group
 - Tmux statusbar toggle (hides tmux status while nvim is active, restores on leave)
-- Stacking notifications one line above lualine (up to 3 concurrent; multi-line messages display at full height)
+- Bottom notifications layered below cmdline (`zindex = 50` vs `200`), auto-dismissed on `CmdlineEnter`, with unified history on `<leader>n`
 
 ## Cross-Platform Architecture & Agentic Coding Directives (Termux vs Desktop Linux)
 
