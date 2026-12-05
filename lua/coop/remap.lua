@@ -155,7 +155,58 @@ vim.keymap.set("n", "<leader>n", function()
     return
   end
 
-  local history = _G._notif_history or {}
+  local history = {}
+  local raw_notif = _G._notif_history or {}
+  for idx, item in ipairs(raw_notif) do
+    history[#history + 1] = {
+      msg = item.msg,
+      level = item.level,
+      time = item.time or 0,
+      _ord = #raw_notif - idx,
+    }
+  end
+
+  local ok_nm, nm = pcall(require, "noice.message.manager")
+  if ok_nm then
+    local noice_filter = {
+      any = {
+        { error = true },
+        { warning = true },
+        {
+          event = "msg_show",
+          kind = { "", "echo", "echomsg", "lua_print", "list_cmd", "shell_out", "shell_err", "shell_ret", "quickfix" },
+        },
+        { event = "lsp", kind = "message" },
+      },
+    }
+    local err_kinds = { emsg = true, echoerr = true, lua_error = true, rpc_error = true, shell_err = true }
+    for _, m in ipairs(nm.get(noice_filter, { history = true })) do
+      local text = vim.trim(m:content() or "")
+      local is_dup_write = m.event == "msg_show" and text:match("%d+L, %d+B") and text:find("written", 1, true)
+      if text ~= "" and not is_dup_write then
+        local lvl = vim.log.levels.INFO
+        if m.level == "error" or err_kinds[m.kind] then
+          lvl = vim.log.levels.ERROR
+        elseif m.level == "warn" or m.kind == "wmsg" then
+          lvl = vim.log.levels.WARN
+        end
+        history[#history + 1] = {
+          msg = text,
+          level = lvl,
+          time = m.mtime or m.ctime or 0,
+          _ord = m.id or 0,
+        }
+      end
+    end
+  end
+
+  table.sort(history, function(a, b)
+    if a.time ~= b.time then
+      return a.time > b.time
+    end
+    return (a._ord or 0) > (b._ord or 0)
+  end)
+
   if #history == 0 then
     vim.notify("No notification history", vim.log.levels.INFO)
     return
