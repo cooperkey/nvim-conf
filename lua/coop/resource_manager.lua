@@ -237,7 +237,7 @@ function M.resume_buffer(bufnr)
   end
   local ft = vim.bo[bufnr].filetype
   if ft and ft ~= "" then
-    vim.api.nvim_exec_autocmds("FileType", { buffer = bufnr, modeline = false })
+    vim.api.nvim_exec_autocmds("FileType", { buf = bufnr, modeline = false })
   end
 end
 
@@ -472,8 +472,8 @@ function M.show_status()
     title_pos = "center",
   })
 
-  vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = buf, silent = true, nowait = true })
-  vim.keymap.set("n", "<esc>", "<cmd>close<cr>", { buffer = buf, silent = true, nowait = true })
+  vim.keymap.set("n", "q", "<cmd>close<cr>", { buf = buf, silent = true, nowait = true })
+  vim.keymap.set("n", "<esc>", "<cmd>close<cr>", { buf = buf, silent = true, nowait = true })
 end
 
 ---Initialize the Resource Manager.

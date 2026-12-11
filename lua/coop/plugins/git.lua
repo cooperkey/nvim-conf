@@ -149,7 +149,7 @@ return {
         group = fugitive_group,
         pattern = "fugitive",
         callback = function(ev)
-          local opts = { buffer = ev.buf, remap = false, silent = true }
+          local opts = { buf = ev.buf, remap = false, silent = true }
 
           vim.keymap.set("n", "<leader>p", function()
             ensure_ssh_agent()

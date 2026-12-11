@@ -507,7 +507,7 @@ return {
         vim.opt_local.foldcolumn = "0"
 
         for _, s in ipairs(shortcuts) do
-          vim.keymap.set("n", s.key, "<cmd>" .. s.cmd .. "<cr>", { buffer = buf, nowait = true, silent = true })
+          vim.keymap.set("n", s.key, "<cmd>" .. s.cmd .. "<cr>", { buf = buf, nowait = true, silent = true })
         end
 
         vim.keymap.set("n", "<CR>", function()
@@ -515,7 +515,7 @@ return {
           if line ~= "" and (vim.fn.filereadable(line) == 1 or vim.fn.filereadable(vim.fn.expand(line)) == 1) then
             vim.cmd("edit " .. vim.fn.fnameescape(line))
           end
-        end, { buffer = buf, silent = true })
+        end, { buf = buf, silent = true })
 
         vim.api.nvim_create_autocmd("User", {
           pattern = "LazyVimStarted",

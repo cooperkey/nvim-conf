@@ -52,7 +52,7 @@
 | Plugin | Purpose |
 | :--- | :--- |
 | [lualine.nvim](https://github.com/nvim-lualine/lualine.nvim) | Global statusline (gitsigns diff, LSP status, tmux windows) |
-| Built-in `ui2` | Native overlay cmdline & ephemeral `msg` routing (`cmdheight = 0`) |
+| [noice.nvim](https://github.com/folke/noice.nvim) | Minimal popup cmdline (layered above notifications) & `mini` message routing |
 | Custom `vim.notify` | Stacking bottom notifications (up to 3 concurrent, severity-highlighted, cleared on cmdline/insert) |
 | Custom Dashboard | Fast, zero-dependency startup dashboard |
 | [nvim-highlight-colors](https://github.com/brenoprata10/nvim-highlight-colors) | Color preview highlighter |

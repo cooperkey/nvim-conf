@@ -11,6 +11,7 @@ end
 
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
+vim.g.loaded_nvim_dir_plugin = 1
 
 vim.opt.confirm = true
 vim.opt.shortmess:append("I")
@@ -40,7 +41,7 @@ vim.opt.splitbelow = true
 vim.api.nvim_create_autocmd("TextYankPost", {
   desc = "Highlight and position cursor at end of yanked text",
   callback = function()
-    vim.highlight.on_yank()
+    vim.hl.hl_op()
     if vim.v.event.operator == "y" then
       pcall(vim.api.nvim_win_set_cursor, 0, vim.api.nvim_buf_get_mark(0, "]"))
     end

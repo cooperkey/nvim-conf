@@ -1,8 +1,17 @@
 vim.keymap.set("n", "<leader>so", [[:restart<CR>]], { desc = "Restart nvim" })
 vim.keymap.set("n", "<leader>db", [[:Dashboard<CR>]], { desc = "Open dashboard" })
+vim.keymap.set("n", "<leader>u", "<cmd>Undotree<cr>", { desc = "Toggle undo tree" })
 
--- Auto-indent on empty/blank lines when entering insert mode
+local mc_ns = vim.api.nvim_create_namespace("nvim.multicursor")
+local function has_multicursors()
+  return #vim.api.nvim_buf_get_extmarks(0, mc_ns, 0, -1, { limit = 1 }) ~= 0
+end
+
+-- Auto-indent on empty/blank lines when entering insert mode (bypass during multicursor)
 vim.keymap.set("n", "i", function()
+  if has_multicursors() then
+    return "i"
+  end
   if #vim.fn.getline(".") == 0 or vim.fn.getline("."):match("^%s*$") then
     return [["_cc]]
   else
@@ -11,6 +20,9 @@ vim.keymap.set("n", "i", function()
 end, { expr = true, desc = "Smart insert with auto-indent" })
 
 vim.keymap.set("n", "a", function()
+  if has_multicursors() then
+    return "a"
+  end
   if #vim.fn.getline(".") == 0 or vim.fn.getline("."):match("^%s*$") then
     return [["_cc]]
   else
@@ -34,8 +46,8 @@ local textobjects = {
   ["ii"] = { query = "@conditional.inner", desc = "inside conditional" },
   ["ac"] = { query = "@comment.outer", desc = "around comment" },
   ["ic"] = { query = "@comment.inner", desc = "inside comment" },
-  ["al"] = { query = "@loop.outer", desc = "around loop" },
-  ["il"] = { query = "@loop.inner", desc = "inside loop" },
+  ["ao"] = { query = "@loop.outer", desc = "around loop" },
+  ["io"] = { query = "@loop.inner", desc = "inside loop" },
   ["aa"] = { query = "@parameter.outer", desc = "around argument/parameter" },
   ["ia"] = { query = "@parameter.inner", desc = "inside argument/parameter" },
   ["aC"] = { query = "@call.outer", desc = "around call" },
@@ -49,11 +61,56 @@ for key, obj in pairs(textobjects) do
   end, { desc = obj.desc })
 end
 
--- Clear search highlight on single Escape in Normal mode
-vim.keymap.set({ "i", "n", "s" }, "<esc>", function()
-  vim.cmd("noh")
+-- Clear search highlight on Escape; in Normal mode also clear multicursors
+vim.keymap.set({ "i", "s" }, "<esc>", function()
+  if not vim.v.cascading then
+    vim.cmd("noh")
+  end
   return "<esc>"
 end, { expr = true, desc = "Escape and Clear hlsearch" })
+
+local function normal_esc()
+  if vim.v.cascading then
+    return "<esc>"
+  end
+  vim.cmd("noh")
+  local mode = vim.api.nvim_get_mode().mode
+  local idle_op = vim.v.vim_did_enter == 0 or vim.fn.state("o") == ""
+  if
+      (mode == "n" or mode == "nt")
+      and vim.v.count == 0
+      and idle_op
+      and vim.fn.reg_executing() == ""
+      and has_multicursors()
+  then
+    vim.api.nvim_buf_clear_namespace(0, mc_ns, 0, -1)
+  end
+  return "<esc>"
+end
+
+local function map_normal_esc()
+  vim.keymap.set("n", "<esc>", normal_esc, { expr = true, desc = "Escape, Clear hlsearch and Multicursors" })
+end
+
+map_normal_esc()
+
+-- Bypass n-<Esc> during one-shot Insert/Terminal Normal (<C-o> / <C-\><C-o>)
+-- so Neovim 0.13 CmdAtom does not capture subsequent Insert text into <Esc> lhs
+local esc_oneshot_group = vim.api.nvim_create_augroup("coop_esc_oneshot", { clear = true })
+vim.api.nvim_create_autocmd("ModeChanged", {
+  group = esc_oneshot_group,
+  pattern = { "*:ni*", "*:ntT" },
+  callback = function()
+    if not vim.v.cascading then
+      pcall(vim.keymap.del, "n", "<esc>")
+    end
+  end,
+})
+vim.api.nvim_create_autocmd("ModeChanged", {
+  group = esc_oneshot_group,
+  pattern = { "ni*:*", "ntT:*" },
+  callback = map_normal_esc,
+})
 
 -- Navigate by visual display lines when text wraps (j/k and arrow keys)
 vim.keymap.set({ "n", "v" }, "k", "v:count == 0 ? 'gk' : 'k'", { desc = "Up", expr = true, silent = true })
@@ -231,7 +288,7 @@ vim.keymap.set("n", "<leader>n", function()
 
   local make_display = function(entry)
     local item = entry.value
-    local t_str = os.date("%H:%M:%S", item.time or os.time())
+    local t_str = (item.time and item.time > 0) and os.date("%H:%M:%S", item.time) or "--:--:--"
     local l_info = lvl_map[item.level] or { tag = "INFO ", hl = "DiagnosticInfo" }
     local first_line = item.msg:match("^[^\r\n]+") or item.msg
     return displayer({
@@ -310,7 +367,7 @@ local function apply_md_keymaps(buf)
   end
 
   local function map(mode, lhs, rhs, desc, opts)
-    local full_opts = vim.tbl_extend("force", { buffer = buf, desc = desc, silent = true }, opts or {})
+    local full_opts = vim.tbl_extend("force", { buf = buf, desc = desc, silent = true }, opts or {})
     vim.keymap.set(mode, lhs, rhs, full_opts)
   end
 
@@ -726,9 +783,9 @@ local function unicode_layer()
     vim.api.nvim_buf_set_lines(sbuf, 0, -1, false, { bar })
     vim.api.nvim_buf_clear_namespace(sbuf, hl_ns, 0, -1)
     local u_start = #"  UNICODE  "
-    vim.api.nvim_buf_add_highlight(sbuf, hl_ns, "DiagnosticOk", 0, 0, u_start)
-    vim.api.nvim_buf_add_highlight(sbuf, hl_ns, "IncSearch", 0, u_start, u_start + 1 + #digits)
-    vim.api.nvim_buf_add_highlight(sbuf, hl_ns, "Comment", 0, u_start + 1 + #digits, -1)
+    vim.hl.range(sbuf, hl_ns, "DiagnosticOk", { 0, 0 }, { 0, u_start })
+    vim.hl.range(sbuf, hl_ns, "IncSearch", { 0, u_start }, { 0, u_start + 1 + #digits })
+    vim.hl.range(sbuf, hl_ns, "Comment", { 0, u_start + 1 + #digits }, { 0, -1 })
   end
 
   render("")

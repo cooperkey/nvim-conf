@@ -361,24 +361,24 @@ function M.open()
   local ns = vim.api.nvim_create_namespace("unicode_catalogue_hl")
 
   -- hint line
-  vim.api.nvim_buf_add_highlight(buf, ns, "Comment", 0, 0, -1)
+  vim.hl.range(buf, ns, "Comment", { 0, 0 }, { 0, -1 })
 
   for i, line in ipairs(lines) do
     if line:match("^  ──") then
       -- category header
-      vim.api.nvim_buf_add_highlight(buf, ns, "DiagnosticInfo", i - 1, 0, -1)
+      vim.hl.range(buf, ns, "DiagnosticInfo", { i - 1, 0 }, { i - 1, -1 })
     elseif char_map[i] then
       -- glyph column (bytes 2–4, the actual character)
-      vim.api.nvim_buf_add_highlight(buf, ns, "IncSearch",      i - 1, 2, 5)
+      vim.hl.range(buf, ns, "IncSearch", { i - 1, 2 }, { i - 1, 5 })
       -- U+XXXX
       local us = line:find("U%+")
       if us then
-        vim.api.nvim_buf_add_highlight(buf, ns, "DiagnosticWarn", i - 1, us - 1, us + 5)
+        vim.hl.range(buf, ns, "DiagnosticWarn", { i - 1, us - 1 }, { i - 1, us + 5 })
       end
       -- description (rest)
       local desc_s = line:find("%s+%a", 10)
       if desc_s then
-        vim.api.nvim_buf_add_highlight(buf, ns, "Normal", i - 1, desc_s, -1)
+        vim.hl.range(buf, ns, "Normal", { i - 1, desc_s }, { i - 1, -1 })
       end
     end
   end
@@ -424,7 +424,7 @@ function M.open()
   end
 
   -- ── Keymaps ───────────────────────────────────────────────────────────
-  local o = { buffer = buf, nowait = true, silent = true }
+  local o = { buf = buf, nowait = true, silent = true }
   vim.keymap.set("n", "j",     function() move(1)   end,  o)
   vim.keymap.set("n", "k",     function() move(-1)  end,  o)
   vim.keymap.set("n", "<CR>",  insert_entry,               o)

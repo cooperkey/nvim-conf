@@ -9,7 +9,6 @@ return {
       local ensure_installed = {
         "bash",
         "c",
-        "diff",
         "html",
         "java",
         "javascript",

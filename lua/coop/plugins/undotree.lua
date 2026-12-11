@@ -1,9 +1,2 @@
-return {
-  {
-    "mbbill/undotree",
-    cmd = "UndotreeToggle",
-    keys = {
-      { "<leader>u", vim.cmd.UndotreeToggle, desc = "Open undo tree" },
-    },
-  },
-}
+-- Replaced by built-in nvim.undotree (backup in backups/undotree.lua)
+return {}
