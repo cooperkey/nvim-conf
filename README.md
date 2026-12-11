@@ -45,14 +45,14 @@
 | [nvim-surround](https://github.com/kylechui/nvim-surround) | Surround text objects |
 | [mini.pairs](https://github.com/echasnovski/mini.pairs) | Auto-close brackets & quotes |
 | [nvim-ts-autotag](https://github.com/windwp/nvim-ts-autotag) | Auto-close HTML/JSX tags |
-| [undotree](https://github.com/mbbill/undotree) | Visual undo history visualizer |
+| Built-in `nvim.undotree` | Native undo history visualizer |
 
 ### UI
 
 | Plugin | Purpose |
 | :--- | :--- |
 | [lualine.nvim](https://github.com/nvim-lualine/lualine.nvim) | Global statusline (gitsigns diff, LSP status, tmux windows) |
-| [noice.nvim](https://github.com/folke/noice.nvim) | Minimal popup cmdline (layered above notifications) & `mini` message routing |
+| Built-in `ui2` | Native overlay cmdline & ephemeral `msg` routing (`cmdheight = 0`) |
 | Custom `vim.notify` | Stacking bottom notifications (up to 3 concurrent, severity-highlighted, cleared on cmdline/insert) |
 | Custom Dashboard | Fast, zero-dependency startup dashboard |
 | [nvim-highlight-colors](https://github.com/brenoprata10/nvim-highlight-colors) | Color preview highlighter |
@@ -140,8 +140,8 @@ Default formatters enforce **2-space indentation** (Python enforces PEP 8 **4-sp
 | `<leader>r=` | x | Align `=` signs in visual selection |
 | `<leader>;` | n | Append semicolon at end of line |
 | `<A-;>` | i | Append semicolon at end of line |
-| `i` / `a` | n | Smart insert / append with auto-indent on blank lines |
-| `<Esc>` | n/i/s | Clear search highlight (`noh`) |
+| `i` / `a` | n | Smart insert / append with auto-indent on blank lines (bypassed during multicursor) |
+| `<Esc>` | n/i/s | Clear search highlight (`noh`); in Normal mode also clear multicursors |
 | `<leader>mu` | n | Toggle auto-pairs (`mini.pairs`) |
 | `<leader>u` | n | Toggle undo history tree (`undotree`) |
 
@@ -207,7 +207,7 @@ Default formatters enforce **2-space indentation** (Python enforces PEP 8 **4-sp
 | `af` / `if` | x/o | Around / inside function |
 | `ai` / `ii` | x/o | Around / inside conditional (`if` / `else`) |
 | `ac` / `ic` | x/o | Around / inside comment |
-| `al` / `il` | x/o | Around / inside loop |
+| `ao` / `io` | x/o | Around / inside loop |
 | `aa` / `ia` | x/o | Around / inside argument / parameter |
 | `aC` / `iC` | x/o | Around / inside call |
 | `[c` | n | Jump up to context header |
